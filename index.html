@@ -1,0 +1,1477 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080b15">
+  <title>NEON FALL — 3D 下落式音乐游戏预览</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080b15;
+      --panel: rgba(17, 22, 39, .88);
+      --panel-2: rgba(23, 30, 51, .84);
+      --line: rgba(155, 180, 255, .16);
+      --muted: #8995b5;
+      --text: #eef2ff;
+      --cyan: #53e7ff;
+      --pink: #ff68c8;
+      --yellow: #ffe66d;
+      --green: #72f6b1;
+      --danger: #ff6b83;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--bg); color: var(--text); }
+    button, input, select { font: inherit; }
+    button { color: var(--text); cursor: pointer; }
+    #app { display: grid; grid-template-rows: 72px minmax(0, 1fr) 90px; width: 100%; height: 100%; min-height: 520px; }
+    .topbar { z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 22px; border-bottom: 1px solid var(--line); background: rgba(8, 11, 21, .84); backdrop-filter: blur(18px); }
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 220px; }
+    .brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: #07111d; font-weight: 900; background: linear-gradient(140deg, var(--cyan), #8b79ff); box-shadow: 0 0 24px rgba(83, 231, 255, .3); }
+    .brand-name { font-size: 13px; font-weight: 900; letter-spacing: .18em; }
+    .brand-sub { margin-top: 3px; color: var(--muted); font-size: 10px; letter-spacing: .14em; }
+    .song-info { display: flex; align-items: center; gap: 11px; margin-right: auto; min-width: 0; }
+    .cover { width: 38px; height: 38px; flex: 0 0 auto; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: radial-gradient(circle at 30% 25%, #fff 0 2%, transparent 4%), radial-gradient(circle at 70% 65%, #ff68c8, transparent 40%), linear-gradient(135deg, #2e3e7c, #0d1728 65%); box-shadow: 0 6px 18px #0008; }
+    .song-title { overflow: hidden; font-size: 13px; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+    .song-meta { margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .header-hud { display: flex; align-items: stretch; gap: 7px; }
+    .stat-chip { min-width: 74px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.035); }
+    .stat-chip span { display: block; color: var(--muted); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; }
+    .stat-chip strong { display: block; margin-top: 3px; font-size: 15px; font-variant-numeric: tabular-nums; }
+    .stat-chip.score strong { color: var(--cyan); }
+    .stat-chip.combo strong { color: var(--yellow); }
+    .top-actions { display: flex; gap: 7px; }
+    .icon-btn, .small-btn, .primary-btn { border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.055); transition: .18s ease; }
+    .icon-btn { display: grid; min-width: 36px; height: 36px; place-items: center; padding: 0 9px; font-size: 12px; }
+    .small-btn { padding: 8px 11px; font-size: 11px; }
+    .primary-btn { padding: 9px 13px; border-color: rgba(83,231,255,.38); background: linear-gradient(135deg, rgba(83,231,255,.18), rgba(139,121,255,.16)); font-size: 11px; font-weight: 750; }
+    .icon-btn:hover, .small-btn:hover, .primary-btn:hover { border-color: rgba(83,231,255,.65); background-color: rgba(83,231,255,.12); }
+    .icon-btn[aria-pressed="true"], .small-btn[aria-pressed="true"] { border-color: rgba(83,231,255,.6); color: var(--cyan); background: rgba(83,231,255,.11); }
+    main { position: relative; min-height: 0; overflow: hidden; }
+    #stage { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, #17213a 0%, #0b1020 45%, #080b15 82%); }
+    #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    .stage-vignette { position: absolute; z-index: 1; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(8,11,21,.75), transparent 20%, transparent 80%, rgba(8,11,21,.72)), linear-gradient(0deg, rgba(8,11,21,.62), transparent 22%, transparent 75%, rgba(8,11,21,.30)); }
+    .hud-left { position: absolute; z-index: 2; top: 18px; left: 20px; display: grid; gap: 9px; width: 230px; pointer-events: none; }
+    .glass-card { border: 1px solid var(--line); border-radius: 13px; background: var(--panel); box-shadow: 0 16px 45px rgba(0,0,0,.2); backdrop-filter: blur(14px); }
+    .judge-card { padding: 13px 15px; }
+    .eyebrow { color: var(--muted); font-size: 9px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    #lastJudge { min-height: 28px; margin-top: 7px; font-size: 19px; font-weight: 900; letter-spacing: .035em; text-shadow: 0 0 22px currentColor; }
+    #judgeDelta { margin-top: 2px; color: #b8c4e2; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .judgement-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding: 11px; }
+    .count-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 10px; }
+    .count-row b { color: var(--text); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .count-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+    .controls-hint { padding: 10px 13px; color: #a5b0ce; font-size: 10px; line-height: 1.65; }
+    .controls-hint strong { color: var(--text); }
+    .hud-right { position: absolute; z-index: 2; top: 18px; right: 18px; display: flex; flex-direction: column; align-items: flex-end; gap: 9px; pointer-events: none; }
+    .mode-pill { padding: 8px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: #c8d2ed; font-size: 10px; letter-spacing: .08em; }
+    .live-readout { min-width: 142px; padding: 10px 12px; text-align: right; }
+    .live-readout strong { display: block; margin-top: 4px; color: var(--cyan); font-size: 15px; font-variant-numeric: tabular-nums; }
+    .lane-labels { position: absolute; z-index: 2; left: 50%; bottom: 17px; display: flex; gap: clamp(35px, 10vw, 132px); transform: translateX(-50%); pointer-events: none; }
+    .lane-label { width: 72px; padding: 7px 10px; border: 1px solid rgba(255,255,255,.13); border-radius: 9px; background: rgba(7,11,21,.7); text-align: center; box-shadow: 0 7px 20px #0004; }
+    .lane-label strong { display: block; color: var(--cyan); font-size: 11px; letter-spacing: .1em; }
+    .lane-label span { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; }
+    .debug-log { position: absolute; z-index: 2; right: 18px; bottom: 15px; width: min(330px, 32vw); max-height: 145px; overflow: auto; padding: 10px 11px; border: 1px solid rgba(155,180,255,.18); border-radius: 10px; background: rgba(7,10,19,.82); color: #9fb0d3; font: 10px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; pointer-events: auto; }
+    .debug-log[hidden] { display: none; }
+    .debug-log .pass { color: var(--green); }
+    .debug-log .fail { color: var(--danger); }
+    .debug-log .event { color: var(--cyan); }
+    .bottom { position: relative; z-index: 4; display: grid; grid-template-columns: 185px minmax(220px, 1fr) 260px; align-items: center; gap: 20px; padding: 12px 22px 13px; border-top: 1px solid var(--line); background: rgba(8, 11, 21, .94); backdrop-filter: blur(16px); }
+    .transport { display: flex; align-items: center; gap: 8px; }
+    .transport .icon-btn { width: 38px; height: 38px; }
+    #playButton { border-color: rgba(83,231,255,.45); background: rgba(83,231,255,.13); color: var(--cyan); font-size: 16px; }
+    .timeline-wrap { min-width: 0; }
+    .timeline-labels { display: flex; justify-content: space-between; margin-bottom: 7px; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+    input[type="range"] { width: 100%; height: 4px; border-radius: 99px; accent-color: var(--cyan); cursor: pointer; }
+    .bottom-tools { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
+    .bottom-tools .small-btn { white-space: nowrap; }
+    .key-legend { color: var(--muted); font-size: 9px; white-space: nowrap; }
+    .key-legend b { color: var(--text); }
+    #editor { position: absolute; z-index: 5; top: 15px; right: 15px; bottom: 15px; display: flex; flex-direction: column; width: min(390px, calc(100vw - 30px)); border: 1px solid rgba(155,180,255,.22); border-radius: 16px; background: rgba(12,16,29,.96); box-shadow: 0 24px 90px #0009; backdrop-filter: blur(18px); transform: translateX(calc(100% + 25px)); transition: transform .25s ease; }
+    #editor.open { transform: translateX(0); }
+    .editor-head { display: flex; align-items: center; justify-content: space-between; padding: 15px 16px; border-bottom: 1px solid var(--line); }
+    .editor-head h2 { margin: 0; font-size: 13px; letter-spacing: .08em; }
+    .editor-head p { margin: 4px 0 0; color: var(--muted); font-size: 10px; }
+    .editor-body { overflow: auto; padding: 13px 15px 18px; }
+    .editor-section { margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid rgba(155,180,255,.11); }
+    .section-title { margin: 0 0 10px; color: #b7c3e2; font-size: 10px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .field { display: flex; flex-direction: column; gap: 5px; color: var(--muted); font-size: 10px; }
+    .field.full { grid-column: 1 / -1; }
+    .field input, .field select { width: 100%; min-width: 0; height: 33px; padding: 6px 8px; border: 1px solid rgba(155,180,255,.2); border-radius: 7px; outline: none; background: #10172a; color: var(--text); font-size: 11px; }
+    .field input:focus, .field select:focus { border-color: rgba(83,231,255,.6); }
+    .editor-actions { display: flex; gap: 7px; margin-top: 9px; }
+    .editor-actions > button { flex: 1; }
+    .attachment-list { display: flex; flex-direction: column; gap: 5px; margin: 8px 0 2px; }
+    .attachment-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 8px; border: 1px solid rgba(155,180,255,.14); border-radius: 7px; color: #b6c3df; font-size: 10px; }
+    .attachment-row button { border: 0; background: transparent; color: var(--danger); font-size: 10px; }
+    .editor-foot { margin-top: 8px; color: #7885a6; font-size: 9px; line-height: 1.5; }
+    #toast { position: absolute; z-index: 6; top: 25px; left: 50%; padding: 10px 15px; border: 1px solid rgba(83,231,255,.32); border-radius: 9px; background: rgba(10,16,29,.92); color: var(--cyan); font-size: 11px; opacity: 0; transform: translate(-50%, -8px); transition: .18s ease; pointer-events: none; }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+    #fatal { position: absolute; z-index: 10; inset: 20px; display: none; place-items: center; padding: 30px; border: 1px solid rgba(255,107,131,.4); border-radius: 14px; background: rgba(20,10,20,.93); color: #ffd5de; text-align: center; }
+    #fatal.show { display: grid; }
+    @media (max-width: 980px) {
+      #app { grid-template-rows: 64px minmax(0, 1fr) 84px; }
+      .brand { min-width: auto; }
+      .brand-sub, .song-meta { display: none; }
+      .header-hud .stat-chip { min-width: 62px; padding: 7px 8px; }
+      .bottom { grid-template-columns: 135px minmax(150px, 1fr) 180px; gap: 12px; padding-inline: 13px; }
+      .bottom-tools .key-legend { display: none; }
+    }
+    @media (max-width: 700px) {
+      #app { grid-template-rows: 58px minmax(0, 1fr) 78px; min-height: 480px; }
+      .topbar { padding: 9px 10px; gap: 8px; }
+      .brand-mark { width: 30px; height: 30px; }
+      .brand-name { font-size: 10px; }
+      .song-info { gap: 7px; }
+      .cover { width: 30px; height: 30px; }
+      .song-title { max-width: 95px; font-size: 10px; }
+      .header-hud { gap: 4px; }
+      .header-hud .stat-chip { min-width: auto; padding: 6px 7px; }
+      .header-hud .stat-chip span { font-size: 7px; }
+      .header-hud .stat-chip strong { font-size: 11px; }
+      .top-actions .icon-btn { min-width: 31px; height: 32px; padding-inline: 6px; font-size: 10px; }
+      .hud-left { top: 9px; left: 9px; width: 150px; gap: 6px; }
+      .judge-card { padding: 9px 10px; }
+      #lastJudge { min-height: 20px; font-size: 14px; }
+      #judgeDelta { font-size: 9px; }
+      .judgement-counts { gap: 5px; padding: 8px; }
+      .count-row { font-size: 8px; }
+      .count-row b { font-size: 9px; }
+      .controls-hint { padding: 7px 9px; font-size: 8px; }
+      .hud-right { top: 9px; right: 9px; gap: 6px; }
+      .mode-pill { padding: 6px 8px; font-size: 8px; }
+      .live-readout { min-width: 112px; padding: 7px 8px; }
+      .live-readout strong { font-size: 12px; }
+      .lane-labels { bottom: 10px; gap: 9vw; }
+      .lane-label { width: 54px; padding: 5px; }
+      .lane-label strong { font-size: 9px; }
+      .lane-label span { font-size: 8px; }
+      .debug-log { right: 8px; bottom: 8px; width: 48vw; max-height: 110px; font-size: 8px; }
+      .bottom { grid-template-columns: 96px minmax(100px, 1fr) auto; gap: 8px; padding: 9px 10px; }
+      .transport { gap: 5px; }
+      .transport .icon-btn { width: 34px; height: 34px; min-width: 34px; }
+      .bottom-tools { gap: 4px; }
+      .bottom-tools .small-btn { padding: 7px 8px; font-size: 9px; }
+      .bottom-tools #toggleEditor { display: none; }
+      .timeline-labels { margin-bottom: 4px; font-size: 8px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">N</div>
+        <div><div class="brand-name">NEON FALL</div><div class="brand-sub">3D RHYTHM PROTOTYPE</div></div>
+      </div>
+      <div class="song-info">
+        <div class="cover"></div>
+        <div><div class="song-title" id="songTitle">Starlight Circuit</div><div class="song-meta" id="songMeta">120 BPM · 20.0 SEC · DEMO CHART</div></div>
+      </div>
+      <div class="header-hud">
+        <div class="stat-chip score"><span>Score</span><strong id="scoreValue">000000</strong></div>
+        <div class="stat-chip combo"><span>Combo</span><strong><b id="comboValue">0</b> <small id="maxComboLabel" style="color:var(--muted);font-size:9px">/ 0</small></strong></div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="toggleDebug" aria-pressed="false" title="调试显示">DBG</button>
+        <button class="icon-btn" id="toggleEditor" title="打开写谱器">谱面</button>
+      </div>
+    </header>
+    <main>
+      <div id="stage"></div>
+      <div class="stage-vignette"></div>
+      <section class="hud-left" aria-label="实时判定">
+        <div class="glass-card judge-card">
+          <div class="eyebrow">Last judgment</div>
+          <div id="lastJudge">READY</div>
+          <div id="judgeDelta">等待开始 · 按 D / F / J 或触摸判定区</div>
+        </div>
+        <div class="glass-card judgement-counts">
+          <div class="count-row"><span style="color:#fff38c"><i class="count-dot"></i>S-Perfect</span><b id="countSP">0</b></div>
+          <div class="count-row"><span style="color:#72f6e0"><i class="count-dot"></i>Perfect</span><b id="countP">0</b></div>
+          <div class="count-row"><span style="color:#78a6ff"><i class="count-dot"></i>Great</span><b id="countG">0</b></div>
+          <div class="count-row"><span style="color:#c28dff"><i class="count-dot"></i>Good</span><b id="countGood">0</b></div>
+          <div class="count-row"><span style="color:#ff728a"><i class="count-dot"></i>Miss</span><b id="countMiss">0</b></div>
+          <div class="count-row"><span>Max Combo</span><b id="countMax">0</b></div>
+        </div>
+        <div class="glass-card controls-hint"><strong>触控 / 鼠标</strong> 按住判定区；拖动触发 Flick<br><strong>键盘</strong> D / F / J 或 1 / 2 / 3 · 按住 + Space 滑键</div>
+      </section>
+      <section class="hud-right">
+        <div class="mode-pill" id="viewPill">FIXED CAMERA</div>
+        <div class="glass-card live-readout"><div class="eyebrow">Live time · Δ</div><strong><span id="liveTime">00:00.00</span> <small id="liveDelta">—</small></strong></div>
+      </section>
+      <div class="lane-labels" aria-hidden="true">
+        <div class="lane-label"><strong>LANE 01</strong><span>D / 1</span></div>
+        <div class="lane-label"><strong>LANE 02</strong><span>F / 2</span></div>
+        <div class="lane-label"><strong>LANE 03</strong><span>J / 3</span></div>
+      </div>
+      <div id="debugLog" class="debug-log" hidden aria-live="polite"></div>
+      <div id="toast"></div>
+      <div id="fatal"></div>
+      <aside id="editor" aria-label="最小写谱器">
+        <div class="editor-head">
+          <div><h2>谱面编辑器</h2><p>实时修改，导出后可重新导入</p></div>
+          <button class="icon-btn" id="closeEditor" aria-label="关闭写谱器">×</button>
+        </div>
+        <div class="editor-body">
+          <section class="editor-section">
+            <h3 class="section-title">谱面设置</h3>
+            <div class="form-grid">
+              <label class="field full">曲目名称<input id="metaName" type="text"></label>
+              <label class="field">BPM<input id="metaBpm" type="number" min="30" max="300" step="1"></label>
+              <label class="field">时长（秒）<input id="metaDuration" type="number" min="1" max="600" step="0.1"></label>
+            </div>
+            <div class="editor-actions"><button class="small-btn" id="exportChart">导出 JSON</button><button class="small-btn" id="importChart">导入 JSON</button><input id="chartFile" type="file" accept="application/json,.json" hidden></div>
+          </section>
+          <section class="editor-section">
+            <h3 class="section-title">Note 编辑</h3>
+            <div class="form-grid">
+              <label class="field full">选择现有 Note<select id="noteSelect"></select></label>
+              <label class="field">类型<select id="noteType"><option>Tap</option><option>Hold</option><option>Flick</option></select></label>
+              <label class="field">判定块<select id="noteBlock"></select></label>
+              <label class="field">时间（秒）<input id="noteTime" type="number" min="0" step="0.01"></label>
+              <label class="field">Hold 时长（秒）<input id="noteDuration" type="number" min="0.1" step="0.05"></label>
+              <label class="field full">Hold 形状<select id="holdShape"><option value="straight">straight · 直型</option><option value="follow">follow · 随位移弯曲</option></select></label>
+            </div>
+            <div class="editor-actions"><button class="primary-btn" id="addNote">新增 Note</button><button class="small-btn" id="saveNote">保存修改</button><button class="small-btn" id="deleteNote">删除</button></div>
+          </section>
+          <section class="editor-section" id="attachmentSection">
+            <h3 class="section-title">Hold 附加 Note</h3>
+            <div class="form-grid">
+              <label class="field full">已有附加 Note<select id="attachmentSelect"></select></label>
+              <label class="field">类型<select id="attachmentType"><option>Tap</option><option>Flick</option></select></label>
+              <label class="field">位置<select id="attachmentPosition"><option value="mid">mid · 中段</option><option value="tail">tail · 尾部</option></select></label>
+              <label class="field full">判定时间（秒）<input id="attachmentTime" type="number" min="0" step="0.01"></label>
+            </div>
+            <div class="editor-actions"><button class="primary-btn" id="addAttachment">新增附加 Note</button><button class="small-btn" id="saveAttachment">保存附加 Note</button><button class="small-btn" id="deleteAttachment">删除</button></div>
+            <div class="attachment-list" id="attachmentList"></div>
+          </section>
+          <section class="editor-section">
+            <h3 class="section-title">调试与判定</h3>
+            <div class="editor-actions"><button class="small-btn" id="selfTest">一键时间窗自检</button><button class="small-btn" id="cameraToggle">自由 / 固定视角</button></div>
+            <div class="editor-foot">S-Perfect ≤30ms · Perfect ≤60ms · Great ≤120ms · Good ≤180ms。自由视角下可拖动空白区域旋转观察。</div>
+          </section>
+        </div>
+      </aside>
+    </main>
+    <footer class="bottom">
+      <div class="transport">
+        <button class="icon-btn" id="playButton" aria-label="播放">▶</button>
+        <button class="icon-btn" id="resetButton" aria-label="重置" title="重置">↺</button>
+        <button class="icon-btn" id="metronomeButton" aria-pressed="false" title="合成节拍器">♪</button>
+      </div>
+      <div class="timeline-wrap">
+        <div class="timeline-labels"><span id="timeCurrent">00:00.00</span><span id="timeTotal">00:20.00</span></div>
+        <input id="seekBar" type="range" min="0" max="20" step="0.001" value="0" aria-label="播放进度">
+      </div>
+      <div class="bottom-tools">
+        <div class="key-legend"><b>D · F · J</b> lanes</div>
+        <button class="small-btn" id="selfTestBottom">时间窗自检</button>
+        <button class="small-btn" id="viewToggle">视角</button>
+        <button class="small-btn" id="editorBottom">写谱</button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // 判定区块的可视边长与向上额外延伸高度。
+      const BLOCK_SIZE = 1.0;
+      const JUDGE_ZONE_EXTRA_HEIGHT = BLOCK_SIZE;
+      const NOTE_FALL_SPEED = 2.6;
+      const FLICK_THRESHOLD_PX = 18;
+      const HOLD_RELEASE_GRACE_SECONDS = 0.12;
+      const JUDGE_WINDOWS_MS = Object.freeze({ sPerfect: 30, perfect: 60, great: 120, good: 180 });
+      const THREE_CDN_VERSION = '0.149.0';
+      const KEY_BLOCKS = Object.freeze({ d: 0, f: 1, j: 2, '1': 0, '2': 1, '3': 2 });
+      const RESULT_INFO = Object.freeze({
+        'S-Perfect': { score: 1000, color: '#fff38c', counter: 'sPerfect' },
+        'Perfect': { score: 900, color: '#72f6e0', counter: 'perfect' },
+        'Great': { score: 700, color: '#78a6ff', counter: 'great' },
+        'Good': { score: 400, color: '#c28dff', counter: 'good' },
+        'Miss': { score: 0, color: '#ff728a', counter: 'miss' }
+      });
+
+      const DEFAULT_CHART = {
+        meta: { name: 'Starlight Circuit', bpm: 120, duration: 20 },
+        blocks: [
+          { id: 'block-0', name: 'Lane 01', trajectory: { base: [-3.2, -1.25, 0], amplitude: [0.72, 0.14, 0.62], frequency: [0.62, 0.48, 0.52], phase: 0.15, rotationBase: [0, 0, 0], rotationAmplitude: [0.11, 0.18, 0.12], scaleBase: 1, scaleAmplitude: 0.045 } },
+          { id: 'block-1', name: 'Lane 02', trajectory: { base: [0, -1.1, 0], amplitude: [0.58, 0.2, 0.34], frequency: [0.4, 0.58, 0.72], phase: 1.2, rotationBase: [0, 0, 0], rotationAmplitude: [0.14, 0.12, 0.19], scaleBase: 1, scaleAmplitude: 0.055 } },
+          { id: 'block-2', name: 'Lane 03', trajectory: { base: [3.2, -1.2, 0], amplitude: [0.36, 0.16, 0.5], frequency: [0.7, 0.44, 0.5], phase: 2.25, rotationBase: [0, 0, 0], rotationAmplitude: [0.1, 0.2, 0.13], scaleBase: 1, scaleAmplitude: 0.05 } }
+        ],
+        notes: [
+          { id: 'n-tap-a', time: 1.7, blockIndex: 0, type: 'Tap', duration: 0, holdShapeMode: 'straight', attachments: [] },
+          { id: 'n-flick-a', time: 3.05, blockIndex: 1, type: 'Flick', duration: 0, holdShapeMode: 'straight', attachments: [] },
+          { id: 'n-hold-straight', time: 4.35, blockIndex: 2, type: 'Hold', duration: 2.4, holdShapeMode: 'straight', attachments: [] },
+          { id: 'n-hold-follow-attach', time: 7.75, blockIndex: 0, type: 'Hold', duration: 3.0, holdShapeMode: 'follow', attachments: [
+            { type: 'Tap', position: 'mid', time: 9.2 },
+            { type: 'Flick', position: 'tail', time: 10.75 }
+          ] },
+          { id: 'n-hold-overlap', time: 12.0, blockIndex: 1, type: 'Hold', duration: 2.5, holdShapeMode: 'follow', attachments: [] },
+          { id: 'n-overlap-tap', time: 12.0, blockIndex: 1, type: 'Tap', duration: 0, holdShapeMode: 'straight', attachments: [] },
+          { id: 'n-tap-b', time: 15.0, blockIndex: 2, type: 'Tap', duration: 0, holdShapeMode: 'straight', attachments: [] },
+          { id: 'n-flick-b', time: 17.0, blockIndex: 0, type: 'Flick', duration: 0, holdShapeMode: 'straight', attachments: [] }
+        ]
+      };
+
+      const clone = value => JSON.parse(JSON.stringify(value));
+      let chart = clone(DEFAULT_CHART);
+      let renderer, scene, camera, raycaster;
+      let blockViews = [];
+      let noteViews = new Map();
+      let noteRuntime = new Map();
+      let playing = false;
+      let playhead = 0;
+      let anchorPerf = performance.now();
+      let anchorTime = 0;
+      let lastFrameTime = 0;
+      let score = 0;
+      let combo = 0;
+      let maxCombo = 0;
+      let counts = { sPerfect: 0, perfect: 0, great: 0, good: 0, miss: 0 };
+      let debugEnabled = false;
+      let viewMode = 'fixed';
+      let freeTheta = 0;
+      let freePhi = 1.28;
+      let freeRadius = 14.2;
+      let audioContext = null;
+      let metronomeEnabled = false;
+      let nextBeatIndex = 0;
+      let toastTimer = 0;
+      let selectedNoteId = null;
+      let selectedAttachmentIndex = -1;
+      const pointerStates = new Map();
+      const keyPresses = new Map();
+      const scratchVector = new THREE.Vector3();
+      const COLORS = { block: [0x4de4ff, 0xff6dc7, 0xa68aff], tap: 0x56ecff, hold: 0xffd85e, flick: 0xff65c7, attachmentTap: 0x88ffb5, attachmentFlick: 0xff9e5c };
+
+      const $ = id => document.getElementById(id);
+      const stage = $('stage');
+      const logNode = $('debugLog');
+      const fatalNode = $('fatal');
+
+      function classifyJudgment(deltaMs) {
+        const magnitude = Math.abs(deltaMs);
+        if (deltaMs < -JUDGE_WINDOWS_MS.good) return 'Ignore';
+        if (deltaMs > JUDGE_WINDOWS_MS.good) return 'Miss';
+        if (magnitude <= JUDGE_WINDOWS_MS.sPerfect) return 'S-Perfect';
+        if (magnitude <= JUDGE_WINDOWS_MS.perfect) return 'Perfect';
+        if (magnitude <= JUDGE_WINDOWS_MS.great) return 'Great';
+        return 'Good';
+      }
+
+      // Pure time function. No position, rotation, or scale is accumulated per frame.
+      function getBlockTransform(blockIndex, t) {
+        const block = chart.blocks[blockIndex];
+        const trajectory = block.trajectory || {};
+        const base = trajectory.base || [0, -1.2, 0];
+        const amplitude = trajectory.amplitude || [0, 0, 0];
+        const frequency = trajectory.frequency || [0, 0, 0];
+        const phase = Number(trajectory.phase || 0);
+        const rotationBase = trajectory.rotationBase || [0, 0, 0];
+        const rotationAmplitude = trajectory.rotationAmplitude || [0, 0, 0];
+        const scaleBase = Number(trajectory.scaleBase ?? 1);
+        const scaleAmplitude = Number(trajectory.scaleAmplitude || 0);
+        const position = [0, 1, 2].map(axis => base[axis] + amplitude[axis] * Math.sin(t * frequency[axis] + phase + axis * 0.71));
+        const rotation = [0, 1, 2].map(axis => rotationBase[axis] + rotationAmplitude[axis] * Math.sin(t * (frequency[axis] || 0) + phase + axis * 0.83));
+        const scale = scaleBase + scaleAmplitude * Math.sin(t * 0.73 + phase);
+        return { position, rotation, scale };
+      }
+
+      function holdPoint(note, s, t) {
+        const transformTime = note.holdShapeMode === 'follow' ? s : t;
+        const transform = getBlockTransform(note.blockIndex, transformTime);
+        return new THREE.Vector3(transform.position[0], transform.position[1] + NOTE_FALL_SPEED * (s - t), transform.position[2]);
+      }
+
+      function getMusicTime() {
+        if (!playing) return playhead;
+        return Math.min(chart.meta.duration, anchorTime + (performance.now() - anchorPerf) / 1000);
+      }
+
+      function formatTime(seconds) {
+        const safe = Math.max(0, seconds || 0);
+        const minutes = Math.floor(safe / 60);
+        const remainder = (safe % 60).toFixed(2).padStart(5, '0');
+        return `${String(minutes).padStart(2, '0')}:${remainder}`;
+      }
+
+      function logMessage(message, className = '') {
+        const row = document.createElement('div');
+        if (className) row.className = className;
+        row.textContent = `[${formatTime(getMusicTime())}] ${message}`;
+        logNode.appendChild(row);
+        while (logNode.children.length > 70) logNode.removeChild(logNode.firstChild);
+        logNode.scrollTop = logNode.scrollHeight;
+      }
+
+      function showToast(message) {
+        const node = $('toast');
+        node.textContent = message;
+        node.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => node.classList.remove('show'), 1800);
+      }
+
+      function showFatal(message) {
+        fatalNode.textContent = message;
+        fatalNode.classList.add('show');
+      }
+
+      function initThree() {
+        if (!window.THREE) {
+          showFatal('Three.js CDN 暂时无法加载。请检查网络连接后重新打开此单文件页面。');
+          return false;
+        }
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x080b15, 0.028);
+        camera = new THREE.PerspectiveCamera(54, 1, 0.1, 100);
+        camera.position.set(0, 1.6, 14.2);
+        camera.lookAt(0, -0.15, 0);
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(stage.clientWidth, stage.clientHeight);
+        if (THREE.SRGBColorSpace && 'outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
+        else if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.0;
+        renderer.domElement.setAttribute('aria-label', '3D 音乐游戏判定视图');
+        stage.appendChild(renderer.domElement);
+        raycaster = new THREE.Raycaster();
+        raycaster.params.Line.threshold = 0.1;
+
+        scene.add(new THREE.AmbientLight(0xa9c1ff, 0.62));
+        const keyLight = new THREE.PointLight(0x51e5ff, 12, 25, 2);
+        keyLight.position.set(-3, 5, 5);
+        scene.add(keyLight);
+        const rimLight = new THREE.PointLight(0xff62c5, 10, 24, 2);
+        rimLight.position.set(4, 1, -4);
+        scene.add(rimLight);
+
+        const grid = new THREE.GridHelper(22, 22, 0x34446f, 0x1b2541);
+        grid.position.y = -3.1;
+        grid.material.transparent = true;
+        grid.material.opacity = 0.45;
+        scene.add(grid);
+        buildBlockViews();
+        buildNoteViews();
+        resizeRenderer();
+        renderer.domElement.addEventListener('pointerdown', onPointerDown);
+        renderer.domElement.addEventListener('pointermove', onPointerMove);
+        renderer.domElement.addEventListener('pointerup', onPointerUp);
+        renderer.domElement.addEventListener('pointercancel', onPointerUp);
+        renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
+        window.addEventListener('resize', resizeRenderer);
+        renderer.setAnimationLoop(renderFrame);
+        return true;
+      }
+
+      function resizeRenderer() {
+        if (!renderer || !camera) return;
+        const width = Math.max(1, stage.clientWidth);
+        const height = Math.max(1, stage.clientHeight);
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      }
+
+      function disposeGroup(group) {
+        if (!group) return;
+        group.traverse(object => {
+          if (object.geometry) object.geometry.dispose();
+          if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
+          else if (object.material) object.material.dispose();
+        });
+        scene.remove(group);
+      }
+
+      function buildBlockViews() {
+        blockViews.forEach(view => disposeGroup(view.group));
+        blockViews = [];
+        chart.blocks.forEach((block, index) => {
+          const group = new THREE.Group();
+          const color = COLORS.block[index % COLORS.block.length];
+          const core = new THREE.Mesh(new THREE.BoxGeometry(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.78, toneMapped: false }));
+          core.name = `judge-block-${index}`;
+          group.add(core);
+          const edges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(BLOCK_SIZE * 1.015, BLOCK_SIZE * 1.015, BLOCK_SIZE * 1.015)), new THREE.LineBasicMaterial({ color: 0xe8fbff, transparent: true, opacity: 0.78 }));
+          group.add(edges);
+          const zone = new THREE.Mesh(new THREE.BoxGeometry(BLOCK_SIZE, BLOCK_SIZE + JUDGE_ZONE_EXTRA_HEIGHT, BLOCK_SIZE), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.065, depthWrite: false, toneMapped: false }));
+          zone.position.y = JUDGE_ZONE_EXTRA_HEIGHT / 2;
+          zone.name = `judge-zone-${index}`;
+          zone.userData.blockIndex = index;
+          group.add(zone);
+          const zoneEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(BLOCK_SIZE, BLOCK_SIZE + JUDGE_ZONE_EXTRA_HEIGHT, BLOCK_SIZE)), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.82 }));
+          zoneEdges.position.y = JUDGE_ZONE_EXTRA_HEIGHT / 2;
+          zoneEdges.name = `judge-zone-debug-${index}`;
+          group.add(zoneEdges);
+          const halo = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.012, 8, 64), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.66, toneMapped: false }));
+          halo.rotation.x = Math.PI / 2;
+          halo.position.y = -0.61;
+          group.add(halo);
+          scene.add(group);
+          blockViews.push({ group, core, zone, zoneEdges, halo, color });
+        });
+        updateDebugVisibility();
+      }
+
+      function createSphere(color, radius = 0.19) {
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 20, 16), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+        const glow = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.45, 16, 12), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, depthWrite: false, toneMapped: false }));
+        mesh.add(glow);
+        return mesh;
+      }
+
+      function noteColor(type, attachment = false) {
+        if (attachment) return type === 'Tap' ? COLORS.attachmentTap : COLORS.attachmentFlick;
+        return type === 'Tap' ? COLORS.tap : type === 'Flick' ? COLORS.flick : COLORS.hold;
+      }
+
+      function buildNoteViews() {
+        noteViews.forEach(view => disposeGroup(view.group));
+        noteViews.clear();
+        noteRuntime.clear();
+        chart.notes.forEach(note => {
+          note.attachments = Array.isArray(note.attachments) ? note.attachments : [];
+          note.holdShapeMode = note.holdShapeMode === 'follow' ? 'follow' : 'straight';
+          const group = new THREE.Group();
+          const sphere = createSphere(noteColor(note.type), note.type === 'Hold' ? 0.22 : 0.2);
+          group.add(sphere);
+          let tube = null;
+          if (note.type === 'Hold') {
+            const geometry = new THREE.BufferGeometry();
+            const material = new THREE.MeshBasicMaterial({ color: noteColor('Hold'), transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
+            tube = new THREE.Mesh(geometry, material);
+            group.add(tube);
+          }
+          const attachmentViews = note.attachments.map(attachment => {
+            const attachmentSphere = createSphere(noteColor(attachment.type, true), 0.14);
+            group.add(attachmentSphere);
+            return attachmentSphere;
+          });
+          scene.add(group);
+          noteViews.set(note.id, { group, sphere, tube, attachmentViews });
+          noteRuntime.set(note.id, { state: 'pending', headJudged: false, lastHeldTime: null, releaseStartTime: null, attachmentStates: note.attachments.map(() => 'pending') });
+        });
+      }
+
+      function applyTransformToBlock(view, index, t) {
+        const transform = getBlockTransform(index, t);
+        view.group.position.set(transform.position[0], transform.position[1], transform.position[2]);
+        view.group.rotation.set(transform.rotation[0], transform.rotation[1], transform.rotation[2]);
+        view.group.scale.setScalar(transform.scale);
+        view.zoneEdges.visible = debugEnabled;
+        view.zone.material.opacity = debugEnabled ? 0.055 : 0;
+        view.halo.rotation.z = t * 0.22 + index;
+      }
+
+      function updateDebugVisibility() {
+        $('toggleDebug').setAttribute('aria-pressed', String(debugEnabled));
+        logNode.hidden = !debugEnabled;
+        blockViews.forEach(view => {
+          view.zoneEdges.visible = debugEnabled;
+          view.zone.material.opacity = debugEnabled ? 0.055 : 0;
+        });
+      }
+
+      function pressedBlocks() {
+        const result = new Set();
+        pointerStates.forEach(state => { if (state.blockIndex !== null) result.add(state.blockIndex); });
+        keyPresses.forEach(state => result.add(state.blockIndex));
+        return result;
+      }
+
+      function isBlockPressed(blockIndex) {
+        for (const state of pointerStates.values()) if (state.blockIndex === blockIndex) return true;
+        for (const state of keyPresses.values()) if (state.blockIndex === blockIndex) return true;
+        return false;
+      }
+
+      function blockPressStartTime(blockIndex) {
+        let earliest = Infinity;
+        pointerStates.forEach(state => { if (state.blockIndex === blockIndex) earliest = Math.min(earliest, state.downTime); });
+        keyPresses.forEach(state => { if (state.blockIndex === blockIndex) earliest = Math.min(earliest, state.downTime); });
+        return Number.isFinite(earliest) ? earliest : null;
+      }
+
+      function recordJudgment(result, deltaMs, label, options = {}) {
+        if (result === 'Ignore') {
+          $('judgeDelta').textContent = `${label} · ${formatDelta(deltaMs)} · 超出提前窗口，忽略`;
+          $('liveDelta').textContent = formatDelta(deltaMs);
+          if (debugEnabled) logMessage(`${label} ignored ${formatDelta(deltaMs)}`, 'event');
+          return;
+        }
+        const info = RESULT_INFO[result];
+        if (!info) return;
+        counts[info.counter] += 1;
+        score += info.score;
+        if (result === 'Miss') combo = 0;
+        else { combo += 1; maxCombo = Math.max(maxCombo, combo); }
+        $('lastJudge').textContent = result.toUpperCase();
+        $('lastJudge').style.color = info.color;
+        $('judgeDelta').textContent = `${label} · ${formatDelta(deltaMs)}`;
+        $('liveDelta').textContent = formatDelta(deltaMs);
+        if (!options.silent) logMessage(`${label}: ${result} (${formatDelta(deltaMs)})`, result === 'Miss' ? 'fail' : 'event');
+        updateHud();
+      }
+
+      function formatDelta(deltaMs) {
+        const rounded = Math.round(deltaMs);
+        return `${rounded >= 0 ? '+' : ''}${rounded}ms`;
+      }
+
+      function judgeRuntime(note, runtime, deltaMs, label, attachmentIndex = null) {
+        const result = classifyJudgment(deltaMs);
+        if (result === 'Ignore') return result;
+        if (attachmentIndex === null) runtime.state = result === 'Miss' ? 'missed' : 'judged';
+        else runtime.attachmentStates[attachmentIndex] = result === 'Miss' ? 'missed' : 'judged';
+        recordJudgment(result, deltaMs, label);
+        return result;
+      }
+
+      function findNoteDelta(note, time) {
+        return (time - note.time) * 1000;
+      }
+
+      function triggerTap(blockIndex, time) {
+        updateGameplay(time);
+        let hits = 0;
+        for (const note of chart.notes) {
+          if (note.type !== 'Tap' || note.blockIndex !== blockIndex) continue;
+          const runtime = noteRuntime.get(note.id);
+          if (!runtime || runtime.state !== 'pending') continue;
+          const deltaMs = findNoteDelta(note, time);
+          const result = classifyJudgment(deltaMs);
+          if (result === 'Ignore') {
+            recordJudgment(result, deltaMs, `Tap ${note.id}`);
+            continue;
+          }
+          judgeRuntime(note, runtime, deltaMs, `Tap ${note.id}`);
+          hits += 1;
+        }
+        if (!hits && debugEnabled) logMessage(`Tap input on block ${blockIndex + 1}`, 'event');
+      }
+
+      function triggerFlick(blockIndex, time) {
+        updateGameplay(time);
+        let hits = 0;
+        for (const note of chart.notes) {
+          if (note.blockIndex !== blockIndex) continue;
+          if (note.type === 'Flick') {
+            const runtime = noteRuntime.get(note.id);
+            if (!runtime || runtime.state !== 'pending') continue;
+            const deltaMs = findNoteDelta(note, time);
+            const result = classifyJudgment(deltaMs);
+            if (result === 'Ignore') {
+              recordJudgment(result, deltaMs, `Flick ${note.id}`);
+              continue;
+            }
+            judgeRuntime(note, runtime, deltaMs, `Flick ${note.id}`);
+            hits += 1;
+          }
+          if (note.type === 'Hold') {
+            const runtime = noteRuntime.get(note.id);
+            if (!runtime || (runtime.state !== 'active' && runtime.state !== 'complete')) continue;
+            note.attachments.forEach((attachment, index) => {
+              if (attachment.type !== 'Flick' || runtime.attachmentStates[index] !== 'pending') return;
+              const deltaMs = (time - attachment.time) * 1000;
+              const result = classifyJudgment(deltaMs);
+              if (result === 'Ignore') {
+                recordJudgment(result, deltaMs, `Hold ${note.id} Flick`);
+                return;
+              }
+              judgeRuntime(note, runtime, deltaMs, `Hold ${note.id} Flick`, index);
+              hits += 1;
+            });
+          }
+        }
+        if (!hits && debugEnabled) logMessage(`Flick input on block ${blockIndex + 1} · any direction`, 'event');
+      }
+
+      function updateGameplay(time) {
+        const currentPressed = pressedBlocks();
+        for (const note of chart.notes) {
+          const runtime = noteRuntime.get(note.id);
+          if (!runtime) continue;
+          if (note.type === 'Hold') {
+            const start = note.time;
+            const end = note.time + Math.max(0.05, Number(note.duration) || 0.05);
+            const held = currentPressed.has(note.blockIndex);
+            const pressStart = blockPressStartTime(note.blockIndex);
+            if (runtime.state === 'pending') {
+              if (held && pressStart !== null && pressStart <= time) {
+                if (pressStart <= start && time >= start) {
+                  runtime.state = 'active';
+                  runtime.lastHeldTime = time;
+                  runtime.headJudged = true;
+                  recordJudgment('S-Perfect', 0, `Hold ${note.id} (预按住)`);
+                } else if (pressStart >= start && pressStart <= start + JUDGE_WINDOWS_MS.good / 1000) {
+                  const deltaMs = (pressStart - start) * 1000;
+                  const result = classifyJudgment(deltaMs);
+                  if (result !== 'Ignore') {
+                    runtime.state = result === 'Miss' ? 'missed' : 'active';
+                    runtime.lastHeldTime = time;
+                    runtime.headJudged = true;
+                    recordJudgment(result, deltaMs, `Hold ${note.id}`);
+                  }
+                }
+              }
+              if (runtime.state === 'pending' && time > start + JUDGE_WINDOWS_MS.good / 1000) {
+                runtime.state = 'missed';
+                runtime.headJudged = true;
+                recordJudgment('Miss', JUDGE_WINDOWS_MS.good + 1, `Hold ${note.id} head`);
+              }
+            }
+            if (runtime.state === 'active') {
+              if (held) {
+                runtime.lastHeldTime = time;
+                runtime.releaseStartTime = null;
+              } else if (runtime.releaseStartTime === null) {
+                runtime.releaseStartTime = time;
+              }
+              if (time >= end) {
+                runtime.state = 'complete';
+              } else if (!held && runtime.releaseStartTime !== null && time - runtime.releaseStartTime > HOLD_RELEASE_GRACE_SECONDS) {
+                runtime.state = 'missed';
+                recordJudgment('Miss', HOLD_RELEASE_GRACE_SECONDS * 1000 + 1, `Hold ${note.id} sustain`);
+              }
+            }
+            if (runtime.state === 'active' || runtime.state === 'complete') {
+              note.attachments.forEach((attachment, index) => {
+                if (runtime.attachmentStates[index] !== 'pending') return;
+                const deltaMs = (time - attachment.time) * 1000;
+                if (deltaMs > JUDGE_WINDOWS_MS.good) {
+                  judgeRuntime(note, runtime, deltaMs, `Hold ${note.id} ${attachment.type}`, index);
+                  return;
+                }
+                if (time < attachment.time) return;
+                if (!isBlockPressed(note.blockIndex)) return;
+                if (attachment.type === 'Tap') {
+                  const downAt = blockPressStartTime(note.blockIndex);
+                  const effectiveDelta = downAt !== null && downAt <= attachment.time ? 0 : deltaMs;
+                  judgeRuntime(note, runtime, effectiveDelta, `Hold ${note.id} attached Tap`, index);
+                }
+              });
+            }
+          } else if (runtime.state === 'pending' && time - note.time > JUDGE_WINDOWS_MS.good / 1000) {
+            runtime.state = 'missed';
+            recordJudgment('Miss', JUDGE_WINDOWS_MS.good + 1, `${note.type} ${note.id}`);
+          }
+        }
+      }
+
+      function updateHud() {
+        $('scoreValue').textContent = String(score).padStart(6, '0');
+        $('comboValue').textContent = String(combo);
+        $('maxComboLabel').textContent = `/ ${maxCombo}`;
+        $('countSP').textContent = counts.sPerfect;
+        $('countP').textContent = counts.perfect;
+        $('countG').textContent = counts.great;
+        $('countGood').textContent = counts.good;
+        $('countMiss').textContent = counts.miss;
+        $('countMax').textContent = maxCombo;
+      }
+
+      function clearInputs() {
+        pointerStates.clear();
+        keyPresses.clear();
+      }
+
+      function resetRuntime(time = 0) {
+        playing = false;
+        playhead = Math.max(0, Math.min(chart.meta.duration, time));
+        anchorTime = playhead;
+        anchorPerf = performance.now();
+        score = 0;
+        combo = 0;
+        maxCombo = 0;
+        counts = { sPerfect: 0, perfect: 0, great: 0, good: 0, miss: 0 };
+        clearInputs();
+        buildNoteViews();
+        updateHud();
+        $('lastJudge').textContent = 'READY';
+        $('lastJudge').style.color = 'var(--text)';
+        $('judgeDelta').textContent = '等待开始 · 按 D / F / J 或触摸判定区';
+        $('liveDelta').textContent = '—';
+        nextBeatIndex = Math.ceil(playhead * chart.meta.bpm / 60);
+        updatePlayUi();
+      }
+
+      function seekTo(time) {
+        const wasPlaying = playing;
+        const target = Math.max(0, Math.min(chart.meta.duration, Number(time) || 0));
+        resetRuntime(target);
+        if (wasPlaying) startPlayback();
+      }
+
+      function startPlayback() {
+        if (playhead >= chart.meta.duration) resetRuntime(0);
+        playing = true;
+        anchorTime = playhead;
+        anchorPerf = performance.now();
+        updatePlayUi();
+        if (metronomeEnabled) ensureAudioContext();
+      }
+
+      function pausePlayback() {
+        playhead = getMusicTime();
+        playing = false;
+        anchorTime = playhead;
+        anchorPerf = performance.now();
+        updatePlayUi();
+      }
+
+      function updatePlayUi() {
+        $('playButton').textContent = playing ? 'Ⅱ' : '▶';
+        $('playButton').setAttribute('aria-label', playing ? '暂停' : '播放');
+      }
+
+      function togglePlayback() {
+        if (playing) pausePlayback(); else startPlayback();
+      }
+
+      function updateBlockTransforms(time) {
+        blockViews.forEach((view, index) => applyTransformToBlock(view, index, time));
+      }
+
+      function setObjectVisible(object, visible) {
+        if (object) object.visible = visible;
+      }
+
+      function updateHoldTube(note, view, time) {
+        const runtime = noteRuntime.get(note.id);
+        const end = note.time + Math.max(0.05, Number(note.duration) || 0.05);
+        const visibleEnd = Math.min(end, chart.meta.duration + 1);
+        if (time > end || runtime.state === 'missed' || runtime.state === 'complete') {
+          view.tube.visible = false;
+          view.sphere.visible = false;
+          return;
+        }
+        const begin = Math.max(time, note.time);
+        if (begin >= visibleEnd) {
+          view.tube.visible = false;
+          view.sphere.visible = false;
+          return;
+        }
+        view.tube.visible = true;
+        view.sphere.visible = true;
+        const samples = 34;
+        const points = [];
+        for (let index = 0; index <= samples; index += 1) {
+          const s = begin + (visibleEnd - begin) * index / samples;
+          points.push(holdPoint(note, s, time));
+        }
+        const curve = new THREE.CatmullRomCurve3(points);
+        const tubeGeometry = new THREE.TubeGeometry(curve, samples, 0.09, 8, false);
+        if (view.tube.geometry) view.tube.geometry.dispose();
+        view.tube.geometry = tubeGeometry;
+        const headPosition = holdPoint(note, begin, time);
+        view.sphere.position.copy(headPosition);
+        view.sphere.scale.setScalar(runtime.state === 'active' ? 0.72 : 1);
+      }
+
+      function updateNoteTransforms(time) {
+        for (const note of chart.notes) {
+          const view = noteViews.get(note.id);
+          if (!view) continue;
+          const runtime = noteRuntime.get(note.id);
+          if (note.type === 'Hold') {
+            updateHoldTube(note, view, time);
+            note.attachments.forEach((attachment, index) => {
+              const mesh = view.attachmentViews[index];
+              const state = runtime.attachmentStates[index];
+              const delta = (time - attachment.time) * 1000;
+              const shouldShow = state === 'pending' && runtime.state !== 'missed' && time <= attachment.time + JUDGE_WINDOWS_MS.good / 1000;
+              mesh.visible = shouldShow;
+              if (shouldShow) mesh.position.copy(holdPoint(note, attachment.time, time));
+            });
+          } else {
+            const delta = note.time - time;
+            const visible = runtime.state === 'pending' && delta >= -JUDGE_WINDOWS_MS.good / 1000 && delta <= 8.5;
+            view.sphere.visible = visible;
+            view.sphere.scale.setScalar(1);
+            if (visible) {
+              const transform = getBlockTransform(note.blockIndex, time);
+              view.sphere.position.set(transform.position[0], transform.position[1] + NOTE_FALL_SPEED * delta, transform.position[2]);
+              const pulse = 1 + 0.08 * Math.sin(time * 7 + note.time * 3);
+              view.sphere.scale.setScalar(pulse);
+            }
+          }
+        }
+      }
+
+      function updateCamera(time) {
+        if (viewMode === 'fixed') {
+          camera.position.lerp(new THREE.Vector3(0, 1.65, 14.2), 0.08);
+          camera.lookAt(0, -0.12, 0);
+        } else {
+          const target = new THREE.Vector3(0, -0.2, 0);
+          const targetPosition = new THREE.Vector3(
+            target.x + freeRadius * Math.sin(freePhi) * Math.sin(freeTheta),
+            target.y + freeRadius * Math.cos(freePhi),
+            target.z + freeRadius * Math.sin(freePhi) * Math.cos(freeTheta)
+          );
+          camera.position.lerp(targetPosition, 0.12);
+          camera.lookAt(target);
+        }
+      }
+
+      function scheduleMetronome(time) {
+        if (!metronomeEnabled || !playing || !audioContext || audioContext.state !== 'running') return;
+        const beatLength = 60 / Number(chart.meta.bpm || 120);
+        const currentBeat = Math.floor(time / beatLength);
+        while (nextBeatIndex <= currentBeat) {
+          const beatTime = nextBeatIndex * beatLength;
+          const offset = Math.max(0, beatTime - time);
+          const oscillator = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          oscillator.type = 'sine';
+          oscillator.frequency.value = nextBeatIndex % 4 === 0 ? 1100 : 760;
+          gain.gain.setValueAtTime(0.0001, audioContext.currentTime + offset);
+          gain.gain.exponentialRampToValueAtTime(0.12, audioContext.currentTime + offset + 0.004);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + offset + 0.075);
+          oscillator.connect(gain);
+          gain.connect(audioContext.destination);
+          oscillator.start(audioContext.currentTime + offset);
+          oscillator.stop(audioContext.currentTime + offset + 0.08);
+          nextBeatIndex += 1;
+        }
+      }
+
+      function updateLiveReadouts(time) {
+        $('liveTime').textContent = formatTime(time);
+        $('timeCurrent').textContent = formatTime(time);
+        $('timeTotal').textContent = formatTime(chart.meta.duration);
+        $('seekBar').max = String(chart.meta.duration);
+        if (!draggingSeek) $('seekBar').value = String(time);
+        if (debugEnabled && pointerStates.size + keyPresses.size > 0) {
+          const firstBlock = pointerStates.size ? Array.from(pointerStates.values()).find(item => item.blockIndex !== null)?.blockIndex : Array.from(keyPresses.values())[0]?.blockIndex;
+          const candidate = firstBlock === undefined ? null : nearestPendingDelta(firstBlock, time);
+          if (candidate !== null) $('liveDelta').textContent = formatDelta(candidate);
+        }
+      }
+
+      function nearestPendingDelta(blockIndex, time) {
+        let best = null;
+        for (const note of chart.notes) {
+          if (note.blockIndex !== blockIndex) continue;
+          const runtime = noteRuntime.get(note.id);
+          if (!runtime) continue;
+          if (runtime.state === 'pending') {
+            const value = (time - note.time) * 1000;
+            if (best === null || Math.abs(value) < Math.abs(best)) best = value;
+          }
+          if (note.type === 'Hold') {
+            note.attachments.forEach((attachment, index) => {
+              if (runtime.attachmentStates[index] !== 'pending') return;
+              const value = (time - attachment.time) * 1000;
+              if (best === null || Math.abs(value) < Math.abs(best)) best = value;
+            });
+          }
+        }
+        return best;
+      }
+
+      let draggingSeek = false;
+      function renderFrame() {
+        if (!renderer) return;
+        const time = getMusicTime();
+        if (playing) {
+          playhead = time;
+          updateGameplay(time);
+          scheduleMetronome(time);
+          if (time >= chart.meta.duration) {
+            playhead = chart.meta.duration;
+            playing = false;
+            updatePlayUi();
+          }
+        }
+        updateBlockTransforms(time);
+        updateNoteTransforms(time);
+        updateCamera(time);
+        updateLiveReadouts(time);
+        renderer.render(scene, camera);
+        lastFrameTime = time;
+      }
+
+      function canvasCoordinates(event) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        return { x: (event.clientX - rect.left) / rect.width * 2 - 1, y: -((event.clientY - rect.top) / rect.height) * 2 + 1 };
+      }
+
+      function pickBlock(event) {
+        const coords = canvasCoordinates(event);
+        raycaster.setFromCamera(coords, camera);
+        const zones = blockViews.map(view => view.zone);
+        const hits = raycaster.intersectObjects(zones, false);
+        return hits.length ? hits[0].object.userData.blockIndex : null;
+      }
+
+      function onPointerDown(event) {
+        if (event.button !== 0 && event.button !== 2) return;
+        const time = getMusicTime();
+        const blockIndex = event.button === 2 ? null : pickBlock(event);
+        renderer.domElement.setPointerCapture(event.pointerId);
+        pointerStates.set(event.pointerId, { blockIndex, downX: event.clientX, downY: event.clientY, lastX: event.clientX, lastY: event.clientY, downTime: time, flickFired: false, orbit: blockIndex === null && viewMode === 'free' });
+        if (blockIndex !== null) {
+          triggerTap(blockIndex, time);
+          updateGameplay(time);
+        }
+        event.preventDefault();
+      }
+
+      function onPointerMove(event) {
+        const state = pointerStates.get(event.pointerId);
+        if (!state) return;
+        const dx = event.clientX - state.downX;
+        const dy = event.clientY - state.downY;
+        if (state.orbit && viewMode === 'free') {
+          freeTheta -= (event.clientX - state.lastX) * 0.006;
+          freePhi = Math.max(0.45, Math.min(2.5, freePhi + (event.clientY - state.lastY) * 0.006));
+        }
+        state.lastX = event.clientX;
+        state.lastY = event.clientY;
+        if (state.blockIndex !== null && !state.flickFired && Math.hypot(dx, dy) >= FLICK_THRESHOLD_PX) {
+          state.flickFired = true;
+          triggerFlick(state.blockIndex, getMusicTime());
+        }
+      }
+
+      function onPointerUp(event) {
+        if (pointerStates.has(event.pointerId)) {
+          pointerStates.delete(event.pointerId);
+          updateGameplay(getMusicTime());
+        }
+      }
+
+      function onKeyDown(event) {
+        const key = event.key.toLowerCase();
+        if (event.repeat) return;
+        if (KEY_BLOCKS[key] !== undefined) {
+          const blockIndex = KEY_BLOCKS[key];
+          keyPresses.set(key, { blockIndex, downTime: getMusicTime() });
+          triggerTap(blockIndex, getMusicTime());
+          updateGameplay(getMusicTime());
+          event.preventDefault();
+        } else if (key === ' ' || key === 'spacebar') {
+          const blocks = pressedBlocks();
+          blocks.forEach(blockIndex => triggerFlick(blockIndex, getMusicTime()));
+          event.preventDefault();
+        } else if (key === 'escape') {
+          $('editor').classList.remove('open');
+        }
+      }
+
+      function onKeyUp(event) {
+        const key = event.key.toLowerCase();
+        if (keyPresses.has(key)) {
+          keyPresses.delete(key);
+          updateGameplay(getMusicTime());
+        }
+      }
+
+      function runWindowSelfTest() {
+        const cases = [
+          { delta: 25, expected: 'S-Perfect' },
+          { delta: 45, expected: 'Perfect' },
+          { delta: 90, expected: 'Great' },
+          { delta: 150, expected: 'Good' },
+          { delta: 200, expected: 'Miss' },
+          { delta: -200, expected: 'Ignore' }
+        ];
+        let allPassed = true;
+        cases.forEach(testCase => {
+          const actual = classifyJudgment(testCase.delta);
+          let passed = actual === testCase.expected;
+          let extra = '';
+          if (testCase.delta < -JUDGE_WINDOWS_MS.good) {
+            const probeRuntime = { state: 'pending', attachmentStates: [] };
+            const outcome = judgeRuntime({ id: 'self-test-ignore-probe' }, probeRuntime, testCase.delta, '自检输入');
+            const noteStayedPending = outcome === 'Ignore' && probeRuntime.state === 'pending';
+            passed = passed && noteStayedPending;
+            extra = ` · note ${noteStayedPending ? '未消耗' : '被消耗'}`;
+          }
+          allPassed &&= passed;
+          logMessage(`Window ${testCase.delta >= 0 ? '+' : ''}${testCase.delta}ms → ${actual}${extra} · ${passed ? 'PASS' : `FAIL expected ${testCase.expected}`}`, passed ? 'pass' : 'fail');
+        });
+        showToast(allPassed ? '时间窗自检全部通过' : '时间窗自检发现错误');
+        return allPassed;
+      }
+
+      function toggleDebug() {
+        debugEnabled = !debugEnabled;
+        updateDebugVisibility();
+        showToast(debugEnabled ? '调试判定区已显示' : '调试显示已关闭');
+      }
+
+      function setViewMode(mode) {
+        viewMode = mode;
+        $('viewPill').textContent = mode === 'fixed' ? 'FIXED CAMERA' : 'FREE CAMERA · DRAG TO ORBIT';
+        showToast(mode === 'fixed' ? '已切换固定视角' : '已切换自由视角');
+      }
+
+      function toggleView() {
+        setViewMode(viewMode === 'fixed' ? 'free' : 'fixed');
+      }
+
+      function ensureAudioContext() {
+        if (!audioContext) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioContext = new AudioContextClass();
+        }
+        if (audioContext && audioContext.state === 'suspended') audioContext.resume();
+      }
+
+      function toggleMetronome() {
+        metronomeEnabled = !metronomeEnabled;
+        $('metronomeButton').setAttribute('aria-pressed', String(metronomeEnabled));
+        if (metronomeEnabled) {
+          ensureAudioContext();
+          nextBeatIndex = Math.ceil(getMusicTime() * chart.meta.bpm / 60);
+          showToast('合成节拍器已开启');
+        } else showToast('合成节拍器已关闭');
+      }
+
+      function editorOpen(open) {
+        $('editor').classList.toggle('open', open);
+        if (open) refreshEditor();
+      }
+
+      function refreshMetaEditor() {
+        $('metaName').value = chart.meta.name;
+        $('metaBpm').value = chart.meta.bpm;
+        $('metaDuration').value = chart.meta.duration;
+        $('songTitle').textContent = chart.meta.name;
+        $('songMeta').textContent = `${chart.meta.bpm} BPM · ${Number(chart.meta.duration).toFixed(1)} SEC · DEMO CHART`;
+      }
+
+      function refreshEditor() {
+        refreshMetaEditor();
+        const blockSelect = $('noteBlock');
+        blockSelect.replaceChildren();
+        chart.blocks.forEach((block, index) => {
+          const option = document.createElement('option');
+          option.value = String(index);
+          option.textContent = `${String(index + 1).padStart(2, '0')} · ${block.name || `Block ${index + 1}`}`;
+          blockSelect.appendChild(option);
+        });
+        const noteSelect = $('noteSelect');
+        noteSelect.replaceChildren();
+        chart.notes.forEach(note => {
+          const option = document.createElement('option');
+          option.value = note.id;
+          option.textContent = `${note.type} · ${Number(note.time).toFixed(2)}s · B${Number(note.blockIndex) + 1}${note.type === 'Hold' ? ` · ${note.holdShapeMode}` : ''}`;
+          noteSelect.appendChild(option);
+        });
+        if (!selectedNoteId || !chart.notes.some(note => note.id === selectedNoteId)) selectedNoteId = chart.notes[0]?.id || null;
+        noteSelect.value = selectedNoteId || '';
+        if (selectedNoteId) loadSelectedNote();
+        else populateNoteEditor(null);
+      }
+
+      function selectedNote() {
+        return chart.notes.find(note => note.id === selectedNoteId) || null;
+      }
+
+      function populateNoteEditor(note) {
+        $('noteType').value = note?.type || 'Tap';
+        $('noteTime').value = note ? Number(note.time).toFixed(2) : '0.00';
+        $('noteBlock').value = note ? String(note.blockIndex) : '0';
+        $('noteDuration').value = note ? Number(note.duration || 0).toFixed(2) : '1.00';
+        $('holdShape').value = note?.holdShapeMode === 'follow' ? 'follow' : 'straight';
+        const isHold = note?.type === 'Hold';
+        $('attachmentSection').style.opacity = isHold ? '1' : '.42';
+        ['attachmentSelect', 'attachmentType', 'attachmentPosition', 'attachmentTime', 'addAttachment', 'saveAttachment', 'deleteAttachment'].forEach(id => { $(id).disabled = !isHold; });
+        refreshAttachmentEditor(note);
+      }
+
+      function loadSelectedNote() {
+        const note = selectedNote();
+        populateNoteEditor(note);
+      }
+
+      function refreshAttachmentEditor(note) {
+        const select = $('attachmentSelect');
+        select.replaceChildren();
+        if (note?.type === 'Hold') {
+          note.attachments.forEach((attachment, index) => {
+            const option = document.createElement('option');
+            option.value = String(index);
+            option.textContent = `${attachment.type} · ${attachment.position} · ${Number(attachment.time).toFixed(2)}s`;
+            select.appendChild(option);
+          });
+        }
+        selectedAttachmentIndex = note?.type === 'Hold' && note.attachments.length ? Math.max(0, Math.min(selectedAttachmentIndex, note.attachments.length - 1)) : -1;
+        if (selectedAttachmentIndex >= 0) {
+          select.value = String(selectedAttachmentIndex);
+          populateAttachmentEditor(note.attachments[selectedAttachmentIndex]);
+        } else {
+          $('attachmentType').value = 'Tap';
+          $('attachmentPosition').value = 'mid';
+          $('attachmentTime').value = note?.type === 'Hold' ? (Number(note.time) + Number(note.duration || 1) / 2).toFixed(2) : '0.00';
+        }
+        const list = $('attachmentList');
+        list.replaceChildren();
+        (note?.type === 'Hold' ? note.attachments : []).forEach((attachment, index) => {
+          const row = document.createElement('div');
+          row.className = 'attachment-row';
+          const label = document.createElement('span');
+          label.textContent = `${attachment.type} · ${attachment.position} · ${Number(attachment.time).toFixed(2)}s`;
+          const selectButton = document.createElement('button');
+          selectButton.type = 'button';
+          selectButton.textContent = '编辑';
+          selectButton.addEventListener('click', () => { selectedAttachmentIndex = index; refreshAttachmentEditor(note); });
+          row.append(label, selectButton);
+          list.appendChild(row);
+        });
+      }
+
+      function populateAttachmentEditor(attachment) {
+        $('attachmentType').value = attachment.type;
+        $('attachmentPosition').value = attachment.position;
+        $('attachmentTime').value = Number(attachment.time).toFixed(2);
+      }
+
+      function saveMeta() {
+        const name = $('metaName').value.trim();
+        const bpm = Number($('metaBpm').value);
+        const duration = Number($('metaDuration').value);
+        if (!name || !Number.isFinite(bpm) || bpm <= 0 || !Number.isFinite(duration) || duration <= 0) {
+          showToast('曲名、BPM 和时长需要是有效值');
+          refreshMetaEditor();
+          return false;
+        }
+        chart.meta.name = name;
+        chart.meta.bpm = bpm;
+        chart.meta.duration = duration;
+        $('seekBar').max = String(duration);
+        refreshMetaEditor();
+        return true;
+      }
+
+      function createNoteId() {
+        return `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function readNoteFields() {
+        const type = $('noteType').value;
+        const time = Number($('noteTime').value);
+        const blockIndex = Number($('noteBlock').value);
+        const duration = Number($('noteDuration').value);
+        if (!Number.isFinite(time) || time < 0 || !Number.isInteger(blockIndex) || !chart.blocks[blockIndex] || (type === 'Hold' && (!Number.isFinite(duration) || duration <= 0))) {
+          showToast('请检查 Note 时间、判定块和 Hold 时长');
+          return null;
+        }
+        return { type, time, blockIndex, duration: type === 'Hold' ? duration : 0, holdShapeMode: $('holdShape').value === 'follow' ? 'follow' : 'straight' };
+      }
+
+      function rebuildAfterChartEdit() {
+        const oldTime = getMusicTime();
+        resetRuntime(Math.min(oldTime, chart.meta.duration));
+        buildBlockViews();
+        refreshEditor();
+      }
+
+      function addNote() {
+        if (!saveMeta()) return;
+        const values = readNoteFields();
+        if (!values) return;
+        const note = { id: createNoteId(), ...values, attachments: [] };
+        chart.notes.push(note);
+        selectedNoteId = note.id;
+        selectedAttachmentIndex = -1;
+        rebuildAfterChartEdit();
+        showToast('已新增 Note');
+      }
+
+      function saveNote() {
+        if (!saveMeta()) return;
+        const note = selectedNote();
+        const values = readNoteFields();
+        if (!note || !values) return;
+        const oldType = note.type;
+        Object.assign(note, values);
+        if (oldType !== 'Hold' && note.type === 'Hold') note.attachments = [];
+        if (note.type !== 'Hold') note.attachments = [];
+        selectedAttachmentIndex = -1;
+        rebuildAfterChartEdit();
+        showToast('Note 修改已保存');
+      }
+
+      function deleteNote() {
+        if (!selectedNoteId) return;
+        const index = chart.notes.findIndex(note => note.id === selectedNoteId);
+        if (index < 0) return;
+        chart.notes.splice(index, 1);
+        selectedNoteId = chart.notes[Math.min(index, chart.notes.length - 1)]?.id || null;
+        selectedAttachmentIndex = -1;
+        rebuildAfterChartEdit();
+        showToast('Note 已删除');
+      }
+
+      function addAttachment() {
+        const note = selectedNote();
+        if (!note || note.type !== 'Hold') return;
+        const type = $('attachmentType').value;
+        const position = $('attachmentPosition').value;
+        const duration = Number(note.duration) || 0;
+        const enteredTime = Number($('attachmentTime').value);
+        const time = position === 'tail' ? note.time + duration : enteredTime;
+        if (!Number.isFinite(time) || time < note.time || time > note.time + duration) {
+          showToast('附加 Note 时间必须落在 Hold 区间内');
+          return;
+        }
+        note.attachments.push({ type, position, time });
+        selectedAttachmentIndex = note.attachments.length - 1;
+        rebuildAfterChartEdit();
+        showToast('已添加 Hold 附加 Note');
+      }
+
+      function saveAttachment() {
+        const note = selectedNote();
+        if (!note || note.type !== 'Hold' || selectedAttachmentIndex < 0) return;
+        const position = $('attachmentPosition').value;
+        const time = position === 'tail' ? note.time + Number(note.duration) : Number($('attachmentTime').value);
+        if (!Number.isFinite(time) || time < note.time || time > note.time + Number(note.duration)) {
+          showToast('附加 Note 时间必须落在 Hold 区间内');
+          return;
+        }
+        note.attachments[selectedAttachmentIndex] = { type: $('attachmentType').value, position, time };
+        rebuildAfterChartEdit();
+        showToast('附加 Note 修改已保存');
+      }
+
+      function deleteAttachment() {
+        const note = selectedNote();
+        if (!note || note.type !== 'Hold' || selectedAttachmentIndex < 0) return;
+        note.attachments.splice(selectedAttachmentIndex, 1);
+        selectedAttachmentIndex = Math.min(selectedAttachmentIndex, note.attachments.length - 1);
+        rebuildAfterChartEdit();
+        showToast('附加 Note 已删除');
+      }
+
+      function exportChart() {
+        saveMeta();
+        const blob = new Blob([JSON.stringify(chart, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${chart.meta.name.replace(/[\\/:*?"<>|]/g, '_') || 'chart'}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+        showToast('JSON 谱面已导出');
+      }
+
+      function normalizeImportedChart(input) {
+        if (!input || typeof input !== 'object' || !input.meta || !Array.isArray(input.blocks) || input.blocks.length < 3 || !Array.isArray(input.notes)) {
+          throw new Error('谱面需包含 meta、至少 3 个 blocks 和 notes 数组');
+        }
+        const imported = clone(input);
+        imported.meta = { name: String(imported.meta.name || 'Imported Chart'), bpm: Number(imported.meta.bpm) || 120, duration: Number(imported.meta.duration) || 20 };
+        imported.blocks = imported.blocks.map((block, index) => ({ id: String(block.id || `block-${index}`), name: String(block.name || `Lane ${index + 1}`), trajectory: block.trajectory || {} }));
+        imported.notes = imported.notes.map((note, index) => {
+          const type = ['Tap', 'Hold', 'Flick'].includes(note.type) ? note.type : 'Tap';
+          const time = Number(note.time);
+          const blockIndex = Number(note.blockIndex);
+          if (!Number.isFinite(time) || time < 0 || !Number.isInteger(blockIndex) || blockIndex < 0 || blockIndex >= imported.blocks.length) throw new Error(`第 ${index + 1} 个 Note 时间或 blockIndex 无效`);
+          const duration = Number(note.duration) || 0;
+          const attachments = type === 'Hold' && Array.isArray(note.attachments) ? note.attachments.map(attachment => {
+            const attachmentTime = Number(attachment.time);
+            if (!['Tap', 'Flick'].includes(attachment.type) || !Number.isFinite(attachmentTime)) throw new Error(`Note ${note.id || index} 的附加 Note 无效`);
+            return { type: attachment.type, position: attachment.position === 'tail' ? 'tail' : 'mid', time: attachmentTime };
+          }) : [];
+          return { id: String(note.id || `note-${index}`), time, blockIndex, type, duration: type === 'Hold' ? duration : 0, holdShapeMode: note.holdShapeMode === 'follow' ? 'follow' : 'straight', attachments };
+        });
+        return imported;
+      }
+
+      function importChartFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            chart = normalizeImportedChart(JSON.parse(String(reader.result)));
+            selectedNoteId = chart.notes[0]?.id || null;
+            selectedAttachmentIndex = -1;
+            resetRuntime(0);
+            buildBlockViews();
+            refreshEditor();
+            showToast('谱面 JSON 已导入并可立即游玩');
+          } catch (error) {
+            showToast(`导入失败：${error.message}`);
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function updateHoldFieldVisibility() {
+        const hold = $('noteType').value === 'Hold';
+        $('noteDuration').disabled = !hold;
+        $('holdShape').disabled = !hold;
+        $('attachmentSection').style.opacity = hold ? '1' : '.42';
+        ['attachmentSelect', 'attachmentType', 'attachmentPosition', 'attachmentTime', 'addAttachment', 'saveAttachment', 'deleteAttachment'].forEach(id => { $(id).disabled = !hold; });
+      }
+
+      function bindEvents() {
+        $('playButton').addEventListener('click', togglePlayback);
+        $('resetButton').addEventListener('click', () => { resetRuntime(0); showToast('播放位置和计分已重置'); });
+        $('metronomeButton').addEventListener('click', toggleMetronome);
+        $('toggleDebug').addEventListener('click', toggleDebug);
+        $('selfTest').addEventListener('click', runWindowSelfTest);
+        $('selfTestBottom').addEventListener('click', runWindowSelfTest);
+        $('viewToggle').addEventListener('click', toggleView);
+        $('cameraToggle').addEventListener('click', toggleView);
+        $('toggleEditor').addEventListener('click', () => editorOpen(true));
+        $('editorBottom').addEventListener('click', () => editorOpen(true));
+        $('closeEditor').addEventListener('click', () => editorOpen(false));
+        $('addNote').addEventListener('click', addNote);
+        $('saveNote').addEventListener('click', saveNote);
+        $('deleteNote').addEventListener('click', deleteNote);
+        $('addAttachment').addEventListener('click', addAttachment);
+        $('saveAttachment').addEventListener('click', saveAttachment);
+        $('deleteAttachment').addEventListener('click', deleteAttachment);
+        $('exportChart').addEventListener('click', exportChart);
+        $('importChart').addEventListener('click', () => $('chartFile').click());
+        $('chartFile').addEventListener('change', event => importChartFile(event.target.files?.[0]));
+        $('noteSelect').addEventListener('change', event => { selectedNoteId = event.target.value; selectedAttachmentIndex = -1; loadSelectedNote(); });
+        $('attachmentSelect').addEventListener('change', event => {
+          const note = selectedNote();
+          selectedAttachmentIndex = Number(event.target.value);
+          if (note?.attachments[selectedAttachmentIndex]) populateAttachmentEditor(note.attachments[selectedAttachmentIndex]);
+        });
+        $('noteType').addEventListener('change', updateHoldFieldVisibility);
+        $('attachmentPosition').addEventListener('change', () => {
+          const note = selectedNote();
+          if (note && $('attachmentPosition').value === 'tail') $('attachmentTime').value = (Number(note.time) + Number(note.duration || 0)).toFixed(2);
+        });
+        ['metaName', 'metaBpm', 'metaDuration'].forEach(id => $(id).addEventListener('change', saveMeta));
+        $('seekBar').addEventListener('pointerdown', () => { draggingSeek = true; });
+        $('seekBar').addEventListener('input', event => seekTo(Number(event.target.value)));
+        $('seekBar').addEventListener('change', () => { draggingSeek = false; });
+        window.addEventListener('keydown', onKeyDown);
+        window.addEventListener('keyup', onKeyUp);
+        window.addEventListener('blur', () => { clearInputs(); });
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && playing) pausePlayback();
+        });
+      }
+
+      function initialize() {
+        if (!initThree()) return;
+        bindEvents();
+        refreshEditor();
+        updateHud();
+        updatePlayUi();
+        logMessage(`Three.js r${THREE_CDN_VERSION} ready · BLOCK_SIZE=${BLOCK_SIZE} · judge height=${BLOCK_SIZE + JUDGE_ZONE_EXTRA_HEIGHT}`, 'event');
+      }
+
+      initialize();
+    })();
+  </script>
+</body>
+</html>
